@@ -1,0 +1,40 @@
+trigger: none   # zet op [ main ] als je bij elke commit wilt draaien
+
+pool:
+  name: Default           # jouw agent pool
+  demands:
+  - Agent.OS -equals Windows_NT
+
+variables:
+  # Pas deze paden aan je agent-omgeving aan:
+  TOSCA_CI_CLIENT: 'C:\Program Files (x86)\TRICENTIS\Tosca Testsuite\ToscaCommander\ToscaCI\Client\ToscaCIClient.exe'
+  TOSCA_CONFIG: 'C:\ToscaConfigs\CITestExecutionConfiguration.xml'   # jouw XML op de agent
+  RESULTS_DIR: '$(Build.ArtifactStagingDirectory)\ToscaResults'
+
+steps:
+- powershell: |
+    $ErrorActionPreference = 'Stop'
+    New-Item -ItemType Directory -Force -Path "$(RESULTS_DIR)" | Out-Null
+
+    & "$(TOSCA_CI_CLIENT)" `
+      --settingsFile "$(TOSCA_CONFIG)" `
+      --resultDir "$(RESULTS_DIR)"
+
+    Write-Host "Tosca run finished."
+  displayName: 'Run ToscaCIClient'
+
+- task: PublishBuildArtifacts@1
+  inputs:
+    PathtoPublish: '$(RESULTS_DIR)'
+    ArtifactName: 'ToscaResults'
+  displayName: 'Publish Tosca results'
+
+# Als je in je Tosca-config JUnit laat genereren, toon het in Tests-tab:
+- task: PublishTestResults@2
+  inputs:
+    testResultsFormat: 'JUnit'
+    testResultsFiles: '$(RESULTS_DIR)\**\junit.xml'
+    failTaskOnFailedTests: true
+    testRunTitle: 'Tosca ExecutionList'
+  condition: succeededOrFailed()
+  displayName: 'Publish JUnit (optional)'
